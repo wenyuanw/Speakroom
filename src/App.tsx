@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Settings2,
   Sparkles,
+  Speech,
   Square,
   Volume2,
   X,
@@ -40,10 +41,13 @@ import { usePractice, type Practice } from './usePractice.ts'
 import { ScenePicker } from './Scenes.tsx'
 import { anyExternal, external, privacy, routeName, kindNames } from './providers.ts'
 import { Dialog, HistoryView, SessionView, Configuration } from './Panels.tsx'
-import { Shadow, type Target } from './Shadow.tsx'
+import { Shadow, type Target, ScoreLink } from './Shadow.tsx'
 import { PlayButton, SceneArt } from './Shared.tsx'
 
+import { PronunciationStudio } from './PronunciationStudio.tsx'
+
 const titles = {
+  studio: '发音训练',
   settings: '练习设置',
   services: '练习设置',
   scenes: '选择场景',
@@ -90,9 +94,32 @@ function Header({ p, open }: { p: Practice; open: (panel: Panel) => void }) {
             <AudioLines />
             口语练习
           </button>
-          <button className="nav-item" disabled={p.busy} onClick={() => open('history')}>
+          <button
+            className="nav-item"
+            disabled={p.busy}
+            aria-label="发音训练"
+            title="发音训练"
+            onClick={() => {
+              p.setProblem(undefined)
+              open('studio')
+            }}
+          >
+            <Speech />
+            <span>
+              发音<span>训练</span>
+            </span>
+          </button>
+          <button
+            className="nav-item"
+            disabled={p.busy}
+            aria-label="练习记录"
+            title="练习记录"
+            onClick={() => open('history')}
+          >
             <History />
-            练习记录
+            <span>
+              <span>练习</span>记录
+            </span>
           </button>
         </nav>
         <div className="head-actions">
@@ -611,9 +638,11 @@ function Support({ p, shadow }: { p: Practice; shadow: (target: Target) => void 
                 className="text-btn"
                 disabled={p.busy}
                 onClick={() => shadow({ text: cue.hint, replace: p.redo })}
+                aria-label="跟读这句"
+                title="跟读后查看发音评分和纠音建议"
               >
                 <Mic size={16} />
-                跟读这句
+                跟读这句 · 评分
               </button>
               {first && (
                 <button
@@ -669,7 +698,8 @@ function Support({ p, shadow }: { p: Practice; shadow: (target: Target) => void 
             {!p.refining && !turn.answer.note && !turn.answer.better && (
               <p className="meaning">这轮没有收到建议，可以回听自己的回答再练一次。</p>
             )}
-            <div className="hint-actions">
+            <div className="hint-actions feedback-actions">
+              <ScoreLink turn={turn} disabled={p.busy} open={shadow} />
               <button className="text-btn" disabled={p.busy} onClick={p.repeat}>
                 <RotateCcw size={15} />
                 重说这一句
@@ -702,6 +732,7 @@ export default function App() {
   function open(next: Panel) {
     if (next && p.busy) p.cancel()
     p.stopSound()
+    if (next !== 'shadow') setTarget(undefined)
     setDetail(undefined)
     setPanel(next)
   }
@@ -744,7 +775,8 @@ export default function App() {
               p.setProblem(undefined)
               setTarget(next)
               open('shadow')
-              void p.play('shadow', next.text, { ...p.settings, speed: Math.min(p.settings.speed, 0.85) })
+              if (!next.turnId)
+                void p.play('shadow', next.text, { ...p.settings, speed: Math.min(p.settings.speed, 0.85) })
             }}
             key={(p.current.turns.at(-1)?.id ?? p.current.id) + (p.redo ? '-redo' : '')}
           />
@@ -754,7 +786,13 @@ export default function App() {
         <Dialog
           locked={settingsLocked}
           close={close}
-          title={panel === 'history' && detail ? '练习详情' : titles[panel]}
+          title={
+            panel === 'history' && detail
+              ? '练习详情'
+              : panel === 'shadow' && target?.turnId
+                ? '发音评分'
+                : titles[panel]
+          }
           wide={panel === 'scenes'}
           back={
             panel === 'history' && detail
@@ -765,6 +803,7 @@ export default function App() {
               : undefined
           }
         >
+          {panel === 'studio' && <PronunciationStudio p={p} />}
           {panel === 'shadow' && target && <Shadow p={p} target={target} close={close} />}
           {(panel === 'settings' || panel === 'services') && (
             <Configuration p={p} close={close} lock={lockSettings} showServices={panel === 'services'} />

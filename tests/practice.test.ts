@@ -3,6 +3,16 @@ import { drawTopic, topics } from '../src/topics.ts'
 import assert from 'node:assert/strict'
 import { asPcm, EndOfSpeech } from '../src/sound.ts'
 import {
+  attention,
+  comparison,
+  contrasts,
+  cues,
+  scoreSummary,
+  validPhrase,
+  wordClip,
+  type SpokenWord,
+} from '../src/pronunciation.ts'
+import {
   isFarewell,
   compareWords,
   completedGoals,
@@ -21,6 +31,71 @@ test('matches words in order, including repetitions and curly apostrophes', () =
     ['very'],
   )
   assert.equal(compareWords('a small latte', 'a small iced latte').exact, false)
+})
+
+const focus: SpokenWord = {
+  text: 'three',
+  score: 67,
+  start: 20,
+  stop: 300,
+  focus: 0,
+  phones: [{ ipa: 'θ', heard: 'f', quality: 'practice' }],
+}
+
+test('the saved summary contains only a grade and a reliable practice word', () => {
+  const unscored = { ...focus, text: 'unknown', score: null, phones: [] }
+  const lower = { ...focus, text: 'one', score: 55, phones: [] }
+  const result = { score: 78, words: [unscored, lower, focus], reason: '' }
+  assert.equal(attention(result.words), 2)
+  const improved = { ...focus, score: 98, phones: [{ ipa: 'θ', quality: 'clear' as const }] }
+  const retry = [unscored, lower, improved]
+  assert.equal(attention(retry), 1)
+  assert.equal(attention(retry, result.words), 2)
+  assert.equal(attention([unscored, { ...lower, phones: focus.phones }, improved], result.words), 1)
+  assert.deepEqual(scoreSummary(result), { score: 78, practice: 'three' })
+  assert.equal(scoreSummary({ ...result, score: null }), undefined)
+  assert.equal(JSON.stringify(scoreSummary({ ...result, words: [lower] })), '{"score":78}')
+})
+
+test('word playback cuts a faded copy within the original recording', () => {
+  const pcm = new Int16Array(330).fill(900)
+  const sample = wordClip(pcm, focus)!
+  assert.equal(sample.length, 280)
+  assert.equal(sample[0], 0)
+  assert.equal(sample[80], 900)
+  assert.equal(sample.at(-1), 0)
+  assert.equal(pcm[20], 900)
+  for (const [start, stop] of [
+    [null, 50],
+    [10, null],
+    [-5, 8],
+    [10, 10],
+    [2, 331],
+  ]) {
+    assert.equal(wordClip(pcm, { ...focus, start, stop }), undefined)
+  }
+})
+
+test('contrast audio starts with the target sound and all reference phones have physical cues', () => {
+  const ipa =
+    'ɑ æ ʌ ɔ aʊ aɪ b tʃ d ð ɛ ɝ eɪ f ɡ h ɪ i dʒ k l m n ŋ oʊ ɔɪ p ɹ s ʃ t θ ʊ u v w j z ʒ ə ɚ'.split(' ')
+  assert.deepEqual(Object.keys(cues).sort(), ipa.sort())
+  for (const sound of ipa) {
+    assert.match(cues[sound][0], /^[a-z]+$/)
+    assert.match(cues[sound][1], /[\u4e00-\u9fff]/)
+  }
+  for (const [a, from, b, to, phrase] of contrasts) {
+    assert.ok(cues[from] && cues[to] && validPhrase(phrase))
+    const forward = comparison({ ipa: from, heard: to, quality: 'practice' })
+    const reverse = comparison({ ipa: to, heard: from, quality: 'practice' })
+    assert.ok(forward)
+    assert.notEqual(a, b)
+    assert.deepEqual(reverse, forward.toReversed())
+  }
+  assert.deepEqual(comparison(focus.phones[0]), ['three', 'free'])
+  assert.equal(comparison({ ipa: 'θ', quality: 'uncertain' }), undefined)
+  for (const invalid of ['123', 'I have 3 bags', '中文', '']) assert.equal(validPhrase(invalid), false)
+  assert.ok(validPhrase('I’d like a café latte, please.'))
 })
 
 test('resamples to clipped, 16-bit 16kHz PCM and limits length', () => {

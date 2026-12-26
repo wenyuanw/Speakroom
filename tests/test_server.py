@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import server
-from app.engine import clean_pcm
+from app.engine import NoSpeech, clean_pcm
 
 
 class StubVoice:
@@ -45,6 +45,74 @@ def test_audio_constraints(client):
     headers = {"content-type": "application/octet-stream"}
     assert client.post("/api/listen", content=bytes(32000), headers=headers).status_code == 422
     assert client.post("/api/listen", content=bytes(1_440_002), headers=headers).status_code == 413
+
+
+def test_pronunciation_uses_one_local_worker_not_a_configured_route(client, monkeypatch):
+    calls = []
+
+    class Local:
+        def __init__(self):
+            calls.append("load")
+
+        def assess(self, pcm, text):
+            calls.append((pcm, text))
+            if text == "Quiet":
+                raise NoSpeech("没有听清声音。")
+            if text == "Fail":
+                raise RuntimeError("private recording details")
+            return {"score": 84, "reason": "", "words": []}
+
+    monkeypatch.setattr(server, "Assessor", Local)
+    monkeypatch.setattr(server, "connection", lambda *_: pytest.fail("unexpected external route"))
+    headers = {"content-type": "application/octet-stream"}
+    pcm = bytes(range(256)) * 64
+
+    def send(text):
+        data = json.dumps({"text": text}).encode() + b"\n" + pcm
+        return client.post("/api/pronunciation", content=data, headers=headers)
+
+    assert server.app.state.assessor is None
+    ok = send("I'll take three.")
+    assert ok.status_code == 200 and ok.json()["score"] == 84
+    assert ok.headers["cache-control"] == "no-store"
+    assert calls == ["load", (pcm, "I'll take three.")]
+    assert send("Quiet").status_code == 422
+    failure = send("Fail")
+    assert failure.status_code == 503 and "private" not in failure.text
+    assert send("Let's try again").status_code == 200
+    assert calls.count("load") == 1
+
+
+def test_pronunciation_rejects_wrong_formats_and_lengths_before_loading_models(client):
+    url = "/api/pronunciation"
+    headers = {"content-type": "application/octet-stream"}
+    prefix = b'{"text":"three"}\n'
+    assert client.post(url, json={"text": "three"}).status_code == 415
+    for bad in [
+        b"",
+        b"header without newline",
+        prefix,
+        prefix + bytes(6398),
+        prefix + bytes(7001),
+        prefix + bytes(1_440_002),
+        b"private\n" + bytes(6400),
+        b"x" * 8193 + b"\n" + bytes(6400),
+        b'{"text":"123"}\n' + bytes(6400),
+        b'{"text":"private","key":"private"}\n' + bytes(6400),
+        b'{"text":"' + b"a" * 1201 + b'"}\n' + bytes(6400),
+    ]:
+        response = client.post(url, content=bad, headers=headers)
+        assert response.status_code == 422 and "private" not in response.text
+    assert client.post(url, content=bytes(1_450_000), headers=headers).status_code == 413
+    assert (
+        client.post(
+            url,
+            content=prefix + bytes(6400),
+            headers={**headers, "origin": "https://elsewhere.test"},
+        ).status_code
+        == 403
+    )
+    assert server.app.state.assessor is None
 
 
 def test_local_requests_only(client):

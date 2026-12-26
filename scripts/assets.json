@@ -42,5 +42,33 @@
   "whisper/weights.npz": [
     481306200,
     "1bb29b030aca711a035f7a084a0eefac6251ecc2bdd356fa748858fbad082f5a"
+  ],
+  "pronunciation/model.int8.onnx": [
+    317184449,
+    "ca77c146b9cb568ae173d327ef3cf72e7f09a147ab829d572f8eba2ad28b2508"
+  ],
+  "pronunciation/vocab.json": [
+    1587,
+    "f5481b0a50d50e024233be364e5518270ccc5447dea9e0fd01525f0478cab458"
+  ],
+  "pronunciation/model_config.json": [
+    1042,
+    "d7a7e662b14e96d26802e4153eaa0e900b5bfe2f6c7aa18abc1952bddb9bd3f8"
+  ],
+  "pronunciation/LICENSE": [
+    11358,
+    "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  ],
+  "pronunciation/NOTICE": [
+    612,
+    "571b1274605a081b37843bfe08a4455ce03b23d647df28b34da1117ed837593e"
+  ],
+  "phoneme/hubert_phoneme_int8.onnx": [
+    121921968,
+    "87d0debefeef6ebbc2b5e5bcdafeeebf171714c424abe517c66cedac198eba06"
+  ],
+  "arpabet/vocab.json": [
+    475,
+    "87cd52320966263acbc5c420bacce2f39e1e5afb6f8732d7e78824e76550ca20"
   ]
 }

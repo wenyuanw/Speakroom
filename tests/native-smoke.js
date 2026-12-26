@@ -1,14 +1,28 @@
 // Invoked by the locally built Mac app with an isolated, ephemeral WKWebsiteDataStore.
 // No input hardware is opened. Speakroom's permission delegate denies it in this mode.
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+let captureStatus = ''
 async function until(check, detail, deadline = 12000) {
-  const start = performance.now()
-  while (!check()) {
-    if (performance.now() - start > deadline) {
-      throw new Error(detail + ' — ' + document.querySelector('.stage-notice')?.innerText)
+  if (check()) return
+  // WebKit can coalesce timers in a background window. Observe UI changes
+  // directly, including the short transition through an active recording.
+  await new Promise((resolve, reject) => {
+    const checkNow = () => {
+      if (check()) { cleanup(); resolve() }
     }
-    await wait(80)
-  }
+    const observer = new MutationObserver(checkNow)
+    observer.observe(document.body, { attributes: true, characterData: true, childList: true, subtree: true })
+    const poll = setInterval(checkNow, 200)
+    const timeout = setTimeout(() => {
+      cleanup()
+      const stage = document.querySelector('dialog') ?? document.querySelector('.stage-notice')
+      reject(new Error(detail + ' — ' + captureStatus + ' — ' + stage?.innerText.slice(-300)))
+    }, deadline)
+    function cleanup() {
+      observer.disconnect()
+      clearInterval(poll)
+      clearTimeout(timeout)
+    }
+  })
 }
 const find = (selector) => document.querySelector(selector)
 await until(() => find('h1')?.innerText.includes('What can I get') && find('.primary'), 'missing practice stage')
@@ -48,19 +62,32 @@ const tts = await fetch('/api/speak', {
 if (!tts.ok) throw new Error('voice unavailable')
 const sample = await tts.arrayBuffer()
 let track
-navigator.mediaDevices.getUserMedia = async () => {
-  const ctx = new AudioContext()
+let micContext
+let requestCount = 0
+const openSyntheticStream = async () => {
+  // The simulated hardware clock lives for the self-test. Each request still
+  // produces a fresh stream and the app must release each track.
+  const ctx = micContext ??= new AudioContext()
+  const call = ++requestCount
+  captureStatus = 'input ' + call + ' resume ' + ctx.state
   await ctx.resume()
+  captureStatus = 'input ' + call + ' decoding'
   const dest = ctx.createMediaStreamDestination()
   const source = ctx.createBufferSource()
-  source.buffer = await ctx.decodeAudioData(sample)
+  source.buffer = await ctx.decodeAudioData(sample.slice(0))
   source.connect(dest)
   track = dest.stream.getAudioTracks()[0]
-  const stop = track.stop.bind(track)
-  track.stop = () => { stop(); void ctx.close() }
+  source.onended = () => source.disconnect()
   source.start(ctx.currentTime + 0.5)
+  captureStatus = 'input ' + call + ' delivered ' + ctx.state
   return dest.stream
 }
+// Hold the test adapter for the lifetime of this isolated page. Assigning a
+// method to a temporary WebKit MediaDevices wrapper can lose the override
+// between recordings if the wrapper is collected.
+Object.defineProperty(navigator, 'mediaDevices', {
+  value: Object.freeze({ getUserMedia: openSyntheticStream }),
+})
 // Silence test output locally, leaving the system volume and other apps alone.
 const original = AnalyserNode.prototype.connect
 AnalyserNode.prototype.connect = function (destination) {
@@ -83,4 +110,54 @@ const book = JSON.parse(localStorage.getItem('speakroom.v1.book'))
 if (book.current.turns.length !== 1 || book.current.turns[0].answer.completed.length !== 1) {
   throw new Error('turn/goal not saved')
 }
-return book.current.turns[0].answer.en
+await until(() => /发音\s*\d+/.test(find('.feedback .score-link')?.innerText ?? ''), 'no local score')
+find('.feedback .score-link').click()
+await until(() => find('dialog .score-ring span') && find('.word-picker button'), 'missing pronunciation details')
+const score = find('dialog .score-ring span').innerText
+const word = [...document.querySelectorAll('.word-picker button')].find(el => /latte/i.test(el.innerText))
+if (!word) throw new Error('missing expected word')
+word.click()
+await until(() => /latte/i.test(find('.word-heading strong')?.innerText ?? '') && find('.phone-tip p'), 'word feedback failed')
+// A word can finish between two timer ticks in a background WebKit window.
+// Observe the actual Web Audio start, not a transient icon or a timeout.
+const startBuffer = AudioBufferSourceNode.prototype.start
+let replayed = false
+AudioBufferSourceNode.prototype.start = function (...args) {
+  const result = startBuffer.apply(this, args)
+  if (this.buffer?.sampleRate === 16000 && this.buffer.getChannelData(0).some(sample => Math.abs(sample) > 0.001)) {
+    replayed = true
+  }
+  return result
+}
+const replay = find('.word-audio [aria-label="听我的发音"]')
+if (!replay) throw new Error('no clip for latte')
+replay.click()
+await until(() => replayed, 'no word playback', 4000)
+AudioBufferSourceNode.prototype.start = startBuffer
+find('dialog button[aria-label="关闭"]').click()
+await until(() => !find('dialog'), 'unable to leave correction')
+find('nav [aria-label="发音训练"]').click()
+await until(() => find('.studio .practice-example'), 'missing pronunciation studio')
+find('.studio form button[type="button"]').click()
+await until(() => find('#self-phrase').value, 'hint missing')
+const input = find('#self-phrase')
+Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, 'Could I get a latte, please?')
+input.dispatchEvent(new Event('input', { bubbles: true }))
+await until(() => !find('.studio button[type="submit"]').disabled, 'unable to practice this sentence')
+find('.studio button[type="submit"]').click()
+await until(() => find('.take-controls .button'), 'no practice action')
+if (navigator.mediaDevices.getUserMedia !== openSyntheticStream) throw new Error('test input unavailable')
+find('.take-controls .button').click()
+await until(() => find('.shadow-meter') || find('dialog .score-ring'), 'practice recorder did not start')
+await until(() => find('dialog .score-ring span') && find('.phone-tip'), 'practice score missing')
+if (requestCount !== 2 || track.readyState !== 'ended') throw new Error('second input track still active')
+const firstDrillScore = find('dialog .score-ring span').innerText
+find('.take-controls .button').click()
+await until(() => find('dialog .score-delta') && find('dialog .word-score span'), 'practice comparison missing')
+if (requestCount !== 3 || track.readyState !== 'ended') throw new Error('third input track still active')
+if (!find('.word-audio [aria-label="听上次这个词"]')) throw new Error('missing previous word clip')
+await micContext.close()
+if (JSON.parse(localStorage.getItem('speakroom.v1.book')).current.turns.length !== 1) {
+  throw new Error('pronunciation drill was sent to the conversation')
+}
+return book.current.turns[0].answer.en + ' | conversation ' + score + ', drill ' + firstDrillScore + ', repeat ' + find('dialog .score-ring span').innerText

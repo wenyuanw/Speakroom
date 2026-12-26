@@ -18,6 +18,7 @@ from .cloud_voice import synthesize, transcribe
 from .coach import LEVELS, ROOT, SCENES
 from .coach import Request as CoachRequest
 from .engine import MAX_SECONDS, RATE, Listener, NoSpeech, Teacher, Voice
+from .pronunciation import Assessor
 from .scenarios import SceneRequest, generate_scene
 from .services import KINDS, Changes, Check, Endpoint, Kind, ServiceError, ServiceStore
 
@@ -31,17 +32,25 @@ class SpeechRequest(BaseModel):
     voice: Literal["af_heart", "am_michael", "bf_emma", "bm_george"] = "af_heart"
 
 
+class Reference(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    text: str = Field(min_length=1, max_length=1200, pattern="[A-Za-z]")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     with (
         ThreadPoolExecutor(4, thread_name_prefix="api") as cloud_pool,
         ThreadPoolExecutor(1, thread_name_prefix="speech") as speech_pool,
         ThreadPoolExecutor(1, thread_name_prefix="coach") as coach_pool,
+        ThreadPoolExecutor(1, thread_name_prefix="pronunciation") as pronunciation_pool,
     ):
         app.state.services = ServiceStore.standard()
         app.state.cloud_pool = cloud_pool
         app.state.speech_pool = speech_pool
         app.state.coach_pool = coach_pool
+        app.state.pronunciation_pool = pronunciation_pool
+        app.state.assessor = None
         app.state.models = {}
         activate_models()
         yield
@@ -98,7 +107,10 @@ async def local_app(request: Request, call_next):
             return JSONResponse({"detail": "只接受本机页面的请求。"}, status_code=403)
         if request.headers.get("sec-fetch-site") == "cross-site":
             return Response(status_code=403)
-        limit = MAX_SECONDS * RATE * 2 if request.url.path == "/api/listen" else 80_000
+        limit = {
+            "/api/listen": MAX_SECONDS * RATE * 2,
+            "/api/pronunciation": MAX_SECONDS * RATE * 2 + 8193,
+        }.get(request.url.path, 80_000)
         size = request.headers.get("content-length", "")
         if not size.isdigit() or int(size) > limit:
             return JSONResponse({"detail": "录音或对话太长，请缩短后重试。"}, status_code=413)
@@ -255,6 +267,38 @@ async def listen(request: Request):
     except Exception as exc:
         log.error("Transcription failed (%s)", type(exc).__name__)
         raise HTTPException(503, "语音识别失败，请重试。") from exc
+
+
+def assess_locally(pcm: bytes, text: str):
+    # Serialized on a separate CPU worker. No cloud credentials, audio files or
+    # language model requests are involved, even with all three routes external.
+    if app.state.assessor is None:
+        app.state.assessor = Assessor()
+    return app.state.assessor.assess(pcm, text)
+
+
+@app.post("/api/pronunciation")
+async def pronunciation(request: Request):
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "请发送参考句和单声道录音。")
+    # One JSON line followed by raw PCM. Avoid putting speech in URLs or
+    # request headers and keep even a 45-second take entirely in memory.
+    header, _, pcm = (await request.body()).partition(b"\n")
+    if len(header) > 8192 or len(pcm) % 2 or not (RATE // 5 <= len(pcm) // 2 <= MAX_SECONDS * RATE):
+        raise HTTPException(422, "请录一段不超过 45 秒的英语。")
+    try:
+        target = Reference.model_validate_json(header)
+    except ValueError as exc:
+        raise HTTPException(422, "需要一段清晰的英文参考句。") from exc
+    try:
+        return await asyncio.get_running_loop().run_in_executor(
+            app.state.pronunciation_pool, assess_locally, pcm, target.text
+        )
+    except NoSpeech as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        log.error("Pronunciation assessment failed (%s)", type(exc).__name__)
+        raise HTTPException(503, "本机评分暂不可用。可重新启动练习室检查模型。") from exc
 
 
 @app.post("/api/speak")

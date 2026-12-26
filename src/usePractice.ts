@@ -13,12 +13,12 @@ import {
   type CustomScene,
   type Cue,
   type Recording,
-  type Reply,
   type Session,
   type Settings,
   type Turn,
 } from './practice.ts'
 import { microphoneMessage, Player, Recorder } from './sound.ts'
+import { scoreSummary } from './pronunciation.ts'
 
 type Phase = 'idle' | 'request' | 'record' | 'listen' | 'think'
 type Book = { current: Session; history: Session[]; settings: Settings; library: CustomScene[] }
@@ -213,16 +213,38 @@ export function usePractice() {
 
   // An English line is already a usable turn. A new recording can start while
   // the first turn's translation and coaching are still being computed.
-  function refineTurn(sessionId: string, turnId: string, answer: Reply) {
+  function updateTurn(
+    sessionId: string,
+    turnId: string,
+    changes: Partial<Pick<Turn, 'answer' | 'pronunciation'>>,
+  ) {
     const patch = (session: Session) =>
       session.id === sessionId
         ? {
             ...session,
-            turns: session.turns.map((t) => (t.id === turnId ? { ...t, answer } : t)),
+            turns: session.turns.map((t) => (t.id === turnId ? { ...t, ...changes } : t)),
           }
         : session
     setBook((prev) => ({ ...prev, current: patch(prev.current), history: prev.history.map(patch) }))
   }
+
+  // A retry can fill in a missing score. A manual reference is for practice
+  // only, and must never change the conversation or its score.
+  const scoreTurn = useCallback(async (id: string, pcm: Int16Array<ArrayBuffer>, text: string) => {
+    const result = await api.assessTurn(pcm, text)
+    const pronunciation = scoreSummary(result)
+    if (pronunciation && recordings.current.get(id) === pcm) {
+      setBook((prev) => {
+        const turns = prev.current.turns
+        const at = turns.findIndex((turn) => turn.id === id && turn.human === text && !turn.pronunciation)
+        if (at < 0) return prev
+        const next = turns.slice()
+        next[at] = { ...turns[at], pronunciation }
+        return { ...prev, current: { ...prev.current, turns: next } }
+      })
+    }
+    return result
+  }, [])
 
   function playAnswer(line: string, human: string) {
     const playing = play('milo', line)
@@ -291,10 +313,13 @@ export function usePractice() {
           setRedo(false)
           setPhase('idle')
           playAnswer(en, text)
+          // Score failures must not interrupt the reply. Opening the detail
+          // view retries locally and shows errors alongside the recording.
+          void scoreTurn(turn.id, pcm, turn.human).catch(() => {})
         },
-        (cue) => refineTurn(current.id, turnId, cue),
+        (cue) => updateTurn(current.id, turnId, { answer: cue }),
       )
-      refineTurn(current.id, turnId, answer)
+      updateTurn(current.id, turnId, { answer })
     } catch (error) {
       if (controller.signal.aborted) return
       if (published) {
@@ -436,6 +461,7 @@ export function usePractice() {
     busy,
     capturing,
     recordings: recordings.current,
+    scoreTurn,
     refining: updating === prior?.id,
     player: player.current,
     play,

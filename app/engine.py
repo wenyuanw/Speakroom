@@ -40,6 +40,12 @@ class NoSpeech(ValueError):
 
 def clean_pcm(data: bytes) -> tuple[np.ndarray, float]:
     """Trim long edge pauses. Speech duration is an estimate, excluding quiet frames."""
+    clip, talking, _ = speech_window(data)
+    return clip, talking
+
+
+def speech_window(data: bytes) -> tuple[np.ndarray, float, int]:
+    """Also return the raw sample index of clip[0] for playing back individual words."""
     if len(data) % 2 or not (RATE // 5 <= len(data) // 2 <= MAX_SECONDS * RATE):
         raise NoSpeech("请说一小句英语，单次不超过 45 秒。")
     samples = np.frombuffer(data, dtype="<i2").astype("float32") / 32768
@@ -56,7 +62,7 @@ def clean_pcm(data: bytes) -> tuple[np.ndarray, float]:
     clip = np.pad(clip * min(8, 0.9 / np.max(abs(clip))), (1600, 3200))
     # Include natural short pauses within a word, exclude gaps over 300 ms.
     talking = (len(voiced) + sum(d - 1 for d in np.diff(voiced) if d <= 15)) / 50
-    return clip, round(float(talking), 2)
+    return clip, round(float(talking), 2), int(start) - 1600
 
 
 def pcm_wave(samples: np.ndarray, rate: int) -> bytes:

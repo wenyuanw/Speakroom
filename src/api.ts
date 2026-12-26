@@ -1,6 +1,7 @@
 import { completedGoals, turnsForContext } from './practice.ts'
 import type { Kind, Route, Routes, Services, KeyUpdate, Endpoint } from './providers.ts'
 import type { Reply, Session, Settings, CustomScene, Level, Plan } from './practice.ts'
+import type { Assessment } from './pronunciation.ts'
 
 type ModelState = 'loading' | 'ready' | 'error'
 export type Health = { teacher: ModelState; voice: ModelState }
@@ -55,6 +56,34 @@ export async function listen(
     signal,
   })
   return response.json()
+}
+
+export async function assess(
+  pcm: Int16Array<ArrayBuffer>,
+  text: string,
+  signal: AbortSignal,
+): Promise<Assessment> {
+  const response = await request('pronunciation', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: new Blob([JSON.stringify({ text }), '\n', pcm]),
+    signal,
+  })
+  return response.json()
+}
+
+// The live score and the detail view may request exactly the same recording.
+// Weak keys keep the lifetime tied to the in-memory recording, never the book.
+const turnScores = new WeakMap<Int16Array<ArrayBuffer>, { text: string; job: Promise<Assessment> }>()
+export function assessTurn(pcm: Int16Array<ArrayBuffer>, text: string) {
+  const previous = turnScores.get(pcm)
+  if (previous?.text === text) return previous.job
+  const job = assess(pcm, text, AbortSignal.timeout(30000)).catch((error) => {
+    if (turnScores.get(pcm)?.job === job) turnScores.delete(pcm)
+    throw error
+  })
+  turnScores.set(pcm, { text, job })
+  return job
 }
 
 export async function speak(text: string, settings: Settings, signal: AbortSignal) {

@@ -1,3 +1,5 @@
+import type { ScoreSummary } from './pronunciation.ts'
+
 export type Level = 'easy' | 'normal' | 'challenge'
 export type Voice = 'af_heart' | 'am_michael' | 'bf_emma' | 'bm_george'
 export type Settings = {
@@ -56,6 +58,7 @@ export type Turn = {
   human: string
   seconds: number
   answer: Reply
+  pronunciation?: ScoreSummary
   // Keep manual checks separate when an in-flight reply gets its final feedback.
   goalChanges?: Partial<Record<number, boolean>>
 }

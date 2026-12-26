@@ -6,15 +6,16 @@ import path from 'node:path'
 
 // Exercise the real browser AudioWorklet, local recognition, MLX, and Kokoro.
 // Only the input device is replaced: no microphone permission or hardware is used.
-async function mic(page: Page, lines: string[]) {
+async function mic(page: Page, lines: string[], rate = 132) {
   const dir = mkdtempSync(path.join(tmpdir(), 'speakroom-'))
   const audio = lines.map((text, idx) => {
+    if (!text) return ''
     const file = path.join(dir, idx + '.wav')
     execFileSync('/usr/bin/say', [
       '-v',
       'Samantha',
       '-r',
-      '132',
+      String(rate),
       '--file-format=WAVE',
       '--data-format=LEI16@16000',
       '-o',
@@ -85,6 +86,8 @@ test('real turn, interrupt, repeat, recover after refresh, finish and remove a r
   await mic(page, ['Could I get a latte, please?', 'A medium one, please.', 'A large one, please.'])
   await page.goto('/')
   await expect(button(page, '点击说话')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await shot(page, 'home-desktop')
   const original = await page.locator('.primary').boundingBox()
   await button(page, '听一遍').click()
   await expect(button(page, '停止播放')).toBeVisible()
@@ -513,4 +516,255 @@ test('a replay reuses the sound but switching voices and speeds requests a fresh
       [0.7, 'bf_emma'],
     ])
   await expect(page.locator('.mascot.speaking')).toBeVisible()
+})
+
+test('pronunciation studio locates a sound, drills just that word and compares two takes', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  await mic(page, ['I would like free tickets, please.', 'Three', 'I would like three tickets, please.'], 138)
+  await page.goto('/')
+  await expect(button(page, '点击说话')).toBeVisible()
+  const before = await stored(page)
+  page.on('request', (request) => {
+    if (request.method() !== 'POST') return
+    const path = new URL(request.url()).pathname
+    requests.push(path)
+  })
+  await button(page, '发音训练').click()
+  await expect(button(page, '听一听区别')).toBeVisible()
+  await shot(page, 'pronunciation-studio')
+  await button(page, '听一听区别').click()
+  await expect(button(page, '停止播放')).toBeVisible()
+  await button(page, '停止播放').click()
+  await page.locator('.practice-example').click()
+  await expect(page.locator('.target p')).toHaveText('I would like three tickets, please.')
+  await button(page, '开始跟读').click()
+  await expect(page.locator('.word-heading strong')).toHaveText(/three/i)
+  await expect(page.locator('.phone-tip')).toContainText('门牙')
+  await expect(page.locator('.phone-tip')).toContainText('/θ/')
+  await expect(page.locator('.phone-tip')).toContainText('/f/')
+  await expect(page.locator('.word-picker .needs-work')).toHaveText('three')
+  await expect(page.locator('.grade-summary')).toContainText('建议练 1 个词')
+  await shot(page, 'pronunciation-result')
+  await button(page, '听对比 · three / free').click()
+  await expect(page.locator('.phone-tip .sound-link')).toHaveText('停止播放')
+  const first = Number(await page.locator('.score-ring span').textContent())
+  expect(first).toBeGreaterThan(0)
+  await page.locator('.word-picker button').last().click()
+  await expect(page.locator('.word-heading strong')).toHaveText('please')
+  await page.locator('.word-picker .needs-work').click()
+  await page.locator('.phone-row button').last().click()
+  await expect(page.locator('.phone-tip')).toContainText('/i/')
+  await page.locator('.phone-row button').first().click()
+  await button(page, '听例词 think').click()
+  await expect(button(page, '停止播放')).toBeVisible()
+  await button(page, '听我的发音').click()
+  await expect(page.locator('.word-audio .on')).toBeVisible()
+  await button(page, '单独练').click()
+  await expect(button(page, '返回整句')).toBeVisible()
+  await button(page, '开始练词').click()
+  await expect(button(page, '说完了')).toBeVisible()
+  await expect(page.locator('dialog .sound-link:visible, dialog .example:visible')).toHaveCount(0)
+  await expect(page.locator('.shadow-practice:visible .score-delta')).toContainText('句中')
+  await expect(button(page, '听句中发音')).toBeVisible()
+  await expect(page.locator('.shadow-practice:visible .word-heading strong')).toHaveText('three')
+  await shot(page, 'pronunciation-drill')
+  await button(page, '返回整句').click()
+  await expect(page.locator('.score-ring span')).toHaveText(String(first))
+  await expect(page.locator('.word-heading strong')).toHaveText('three')
+  await button(page, '再练一遍').click()
+  await expect(page.locator('.score-delta')).toContainText('比上次 +')
+  expect(Number(await page.locator('.score-ring span').textContent())).toBeGreaterThan(first)
+  await expect(page.locator('.word-picker .needs-work')).toHaveCount(0)
+  await expect(page.locator('.word-heading strong')).toHaveText('three')
+  await expect(page.locator('.word-score')).toContainText('上次')
+  await expect(page.locator('.phone-tip')).toContainText('/θ/')
+  await shot(page, 'pronunciation-improvement')
+  await button(page, '听上次这个词').click()
+  await expect(page.locator('.word-audio .on')).toBeVisible()
+  await button(page, '听上次').click()
+  await expect(button(page, '停止播放')).toBeVisible()
+  await button(page, '完成跟读').click()
+  await expect(page.locator('.contrast')).toBeVisible()
+  await button(page, '关闭').click()
+  await expect.poll(() => tracks(page)).toEqual([3, 0])
+  expect(requests.filter((p) => p === '/api/pronunciation')).toHaveLength(3)
+  expect(requests.filter((path) => !['/api/pronunciation', '/api/speak'].includes(path))).toEqual([])
+  expect(await stored(page)).toEqual(before)
+})
+
+test('pronunciation on a conversation uses the raw recording once, keeps just a summary and can be reviewed', async ({
+  page,
+}) => {
+  await mic(page, ['Could I get a latte, please?'])
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') requests.push(new URL(r.url()).pathname)
+  })
+  await page.goto('/')
+  await button(page, '点击说话').click()
+  const link = page.locator('.feedback .score-link')
+  await expect(link).toContainText(/发音 \d+ 分/)
+  await link.click()
+  await expect(page.getByRole('heading', { name: '发音评分' })).toBeVisible()
+  await expect(page.locator('.score-hero')).toBeVisible()
+  await expect(button(page, '听原录音')).toBeVisible()
+  await expect(page.locator('.practice-note')).toContainText('语音转写')
+  const original = (await stored(page)).current.turns[0]
+  await button(page, '修改参考句').click()
+  await expect(page.getByLabel('我想说的是')).toHaveValue(original.human)
+  await page.getByLabel('我想说的是').fill('Could I get a flat white, please?')
+  await button(page, '重新评分').click()
+  await expect(page.locator('.word-picker')).toContainText('white')
+  await expect(page.locator('.practice-note')).toContainText('修改后的参考句')
+  await expect(button(page, '听原录音')).toBeVisible()
+  await expect(page.locator('.score-delta')).toHaveCount(0)
+  await button(page, '修改参考句').click()
+  await page.getByLabel('我想说的是').fill(original.human)
+  await button(page, '重新评分').click()
+  await expect(page.locator('.score-ring span')).toHaveText(String(original.pronunciation.score))
+  await button(page, '完成').click()
+  await expect(page.locator('.feedback .meaning')).toBeVisible()
+  const active = await stored(page)
+  const summary = active.current.turns[0].pronunciation
+  expect(active.current.turns[0].human).toEqual(original.human)
+  expect(summary).toEqual(original.pronunciation)
+  expect(summary.score).toBeGreaterThan(50)
+  expect(JSON.stringify(active)).not.toMatch(/"pcm"|"phones"|"clip"/)
+  await page.reload()
+  await page.locator('.feedback .score-link').click()
+  await expect(page.getByText(/原录音已清除/)).toBeVisible()
+  await expect(button(page, '听原录音')).toHaveCount(0)
+  await button(page, '关闭').click()
+  await button(page, '结束练习').click()
+  await page.getByRole('dialog').getByRole('button', { name: '结束练习' }).click()
+  await page.locator('dialog .score-link').click()
+  await expect(page.getByText(/上次发音/)).toContainText(String(summary.score))
+  await expect(button(page, '开始跟读')).toBeVisible()
+  await button(page, '修改参考句').click()
+  await page.getByLabel('我想说的是').fill('An iced latte.')
+  await button(page, '使用这句').click()
+  await expect(page.locator('dialog .target p')).toHaveText('An iced latte.')
+  expect((await stored(page)).history[0].turns[0].pronunciation).toEqual(summary)
+  expect(requests.filter((p) => p === '/api/pronunciation')).toHaveLength(2)
+  for (const path of ['/api/coach', '/api/listen']) expect(requests.filter((p) => p === path)).toHaveLength(1)
+})
+
+test('custom pronunciation practice stays usable on narrow screens and recovers after cancel', async ({
+  page,
+}) => {
+  await mic(page, ['', 'The ship is here.'])
+  await page.goto('/')
+  await button(page, '发音训练').click()
+  await button(page, '换一组').click()
+  await expect(button(page, '练习 ship')).toBeVisible()
+  await button(page, '用本轮提示').click()
+  const phrase = page.getByLabel('自己选词或短句')
+  await expect(phrase).toHaveValue('Could I get a latte, please?')
+  await phrase.fill('中文')
+  await expect(button(page, '去练习')).toBeDisabled()
+  await phrase.fill('The ship is here.')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot(page, 'pronunciation-studio-narrow')
+  await phrase.press('Enter')
+  await expect(page.locator('.target p')).toHaveText('The ship is here.')
+  await button(page, '开始跟读').click()
+  await expect(button(page, '说完了')).toBeVisible()
+  await button(page, '取消').click()
+  await expect.poll(() => tracks(page)).toEqual([1, 0])
+  await button(page, '开始跟读').click()
+  await expect(page.locator('.score-hero')).toBeVisible()
+  for (const w of [320, 390, 580, 1024]) {
+    await page.setViewportSize({ width: w, height: w === 390 ? 844 : 640 })
+    const panel = page.locator('dialog .panel-body')
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await expect(button(page, '再练一遍')).toBeInViewport()
+    if (w < 500) await shot(page, 'pronunciation-' + w)
+  }
+  await button(page, '再练一遍').click()
+  await expect(button(page, '说完了')).toBeVisible()
+  await button(page, '取消').click()
+  await expect(page.locator('.score-hero')).toBeVisible()
+  await button(page, '关闭').click()
+  await expect.poll(() => tracks(page)).toEqual([3, 0])
+  expect((await stored(page)).current.turns).toHaveLength(0)
+})
+
+test('a failed pronunciation check never blocks sending a recognized answer', async ({ page }) => {
+  await mic(page, ['Could I get a latte, please?'])
+  await page.route('**/api/pronunciation', (route) =>
+    route.fulfill({ status: 503, json: { detail: '本机评分暂不可用。' } }),
+  )
+  await page.goto('/')
+  await button(page, '跟读这句').click()
+  await button(page, '开始跟读').click()
+  await expect(page.getByRole('alert')).toContainText('本机评分暂不可用')
+  await expect(page.locator('.score-ring')).toHaveCount(0)
+  await button(page, '用这句回答').click()
+  await expect(page.locator('.my-line')).toContainText(/latte/i)
+  await expect(page.locator('.feedback .meaning')).toBeVisible()
+  await page.locator('.feedback .score-link').click()
+  await expect(button(page, '重试评分')).toBeVisible()
+  await page.unroute('**/api/pronunciation')
+  await button(page, '重试评分').click()
+  await expect(page.locator('.score-ring')).toBeVisible()
+  await button(page, '完成').click()
+  await expect(page.locator('.feedback .score-link')).toContainText(/发音 \d+ 分/)
+  await expect.poll(() => tracks(page)).toEqual([1, 0])
+})
+
+test('pronunciation can run locally with external routes and does not send a drafted phrase or word', async ({
+  page,
+}) => {
+  await mic(page, ['The ship is here.'])
+  await page.route('**/api/services', async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    for (const kind of ['chat', 'listen', 'speak'])
+      data.routes[kind] = {
+        provider: 'openai',
+        base: 'https://api.openai.com/v1',
+        model: 'unused',
+        voice: 'alloy',
+      }
+    data.missing = ['chat', 'listen', 'speak']
+    await route.fulfill({ response, json: data })
+  })
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(new URL(r.url()).pathname)
+  })
+  await page.goto('/')
+  await expect(button(page, '点击说话')).toBeDisabled()
+  await button(page, '发音训练').click()
+  await expect(page.locator('.studio-bottom')).toContainText('OpenAI')
+  await page.getByLabel('选择易混音').selectOption('1')
+  await expect(button(page, '练习 ship')).toBeVisible()
+  await page.getByLabel('自己选词或短句').fill('The ship is here.')
+  await button(page, '去练习').click()
+  await button(page, '开始跟读').click()
+  await button(page, '单独练').click()
+  await expect(button(page, '开始练词')).toBeVisible()
+  await button(page, '返回整句').click()
+  await button(page, '完成跟读').click()
+  await button(page, '关闭').click()
+  expect(posts).toEqual(['/api/pronunciation'])
+})
+
+test('an unrelated recording is unrated and still offers reference sounds and a word drill', async ({
+  page,
+}) => {
+  await mic(page, ['Could I get a latte, please?'])
+  await page.goto('/')
+  await button(page, '发音训练').click()
+  await page.getByLabel('自己选词或短句').fill('These trees grow in snow.')
+  await button(page, '去练习').click()
+  await button(page, '开始跟读').click()
+  await expect(page.locator('.grade-summary')).toContainText('本次暂不评分')
+  await expect(page.locator('.score-ring,.word-picker .needs-work')).toHaveCount(0)
+  await expect(page.locator('.phone-tip')).not.toContainText('听起来更像')
+  await expect(button(page, '听我的发音')).toHaveCount(0)
+  await button(page, '单独练').click()
+  await expect(button(page, '开始练词')).toBeVisible()
 })

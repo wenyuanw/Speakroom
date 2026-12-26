@@ -10,12 +10,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent / "models"
 FILES = json.loads((HERE / "assets.json").read_text())
+SCORING = [n for n in FILES if n.split("/")[0] in {"pronunciation", "arpabet", "phoneme"}]
 SOURCES = {
     "coach": "https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit/resolve/"
     "32f3e8ecf65426fc3306969496342d504bfa13f3",
     "whisper": "https://huggingface.co/mlx-community/whisper-small.en-mlx/resolve/"
     "52a88bf6e98b114a210c21bb83e22d6e1505cb73",
+    "phoneme": "https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx/resolve/"
+    "f3bb2cd6e990ec859a9a2f7bb5e29d083893dd41",
+    "arpabet": "https://huggingface.co/Peacockery/hubert-base-phoneme-en/resolve/"
+    "132c3327b3150dc081f14035e1d31adb6db5074a",
     "voice": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0",
+    "pronunciation": "https://huggingface.co/vksbhandary/pronunciation-en/resolve/"
+    "1fbf522b4a99cb5798c8a3f86a4d7707cd1ee1c2",
 }
 
 
@@ -66,10 +73,23 @@ def ensure(name: str, check: bool):
     print(f"已校验 {name}", flush=True)
 
 
+def install(check: bool) -> None:
+    # A failed optional upgrade must not lock out an existing offline user.
+    core = [n for n in FILES if n not in SCORING]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda name: ensure(name, check), core))
+        try:
+            list(pool.map(lambda name: ensure(name, check), SCORING))
+        except (subprocess.CalledProcessError, OSError, SystemExit):
+            if check:
+                raise
+            print("发音模型暂时无法下载，其他练习仍可使用。下次启动会重试。")
+            return
+    print("本地模型校验通过。")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="只校验，不下载")
     args = parser.parse_args()
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda name: ensure(name, args.check), FILES))
-    print("本地模型校验通过。")
+    install(args.check)

@@ -24,7 +24,7 @@ import {
   type Settings,
   type Voice,
 } from './practice.ts'
-import { Shadow } from './Shadow.tsx'
+import { Shadow, ScoreLink, type Target } from './Shadow.tsx'
 import { ServiceEditor } from './ServiceEditor.tsx'
 import { external, privacy, routeName } from './providers.ts'
 import { PlayButton, SceneArt } from './Shared.tsx'
@@ -369,17 +369,18 @@ export function SessionView({
   onRepeat?: () => void
 }) {
   const [deleting, setDeleting] = useState(false)
-  const [line, setLine] = useState('')
+  const [line, setLine] = useState<Target>()
   const doneReviewing = () => {
     p.stopSound()
     p.setProblem(undefined)
-    setLine('')
+    setLine(undefined)
   }
-  function review(text: string) {
+  function review(next: Target) {
     p.stopSound()
     p.setProblem(undefined)
-    setLine(text)
-    void p.play('shadow', text, { ...p.settings, speed: Math.min(p.settings.speed, 0.85) })
+    setLine(next)
+    if (!next.turnId)
+      void p.play('shadow', next.text, { ...p.settings, speed: Math.min(p.settings.speed, 0.85) })
   }
   const scene = sessionScene(session)
   const current = session.id === p.current.id
@@ -425,12 +426,18 @@ export function SessionView({
                 </div>
               )}
               {turn.answer.note && <p>{turn.answer.note}</p>}
-              {turn.answer.better && (
-                <button className="text-btn review-line" onClick={() => review(turn.answer.better)}>
-                  <Mic size={15} />
-                  跟读改进后的句子
-                </button>
-              )}
+              <div className="review-tools">
+                <ScoreLink turn={turn} open={review} history={!p.recordings.has(turn.id)} />
+                {turn.answer.better && (
+                  <button
+                    className="text-btn review-line"
+                    onClick={() => review({ text: turn.answer.better, review: true, replace: false })}
+                  >
+                    <Mic size={15} />
+                    跟读改进后的句子
+                  </button>
+                )}
+              </div>
             </div>
             <div className="speech">
               <strong>Milo</strong>
@@ -485,8 +492,8 @@ export function SessionView({
         </footer>
       )}
       {line && (
-        <Dialog title="跟读建议" close={doneReviewing} wide={false}>
-          <Shadow p={p} target={{ text: line, replace: false, review: true }} close={doneReviewing} />
+        <Dialog title={line.turnId ? '发音评分' : '跟读建议'} close={doneReviewing} wide={false}>
+          <Shadow p={p} target={line} close={doneReviewing} />
         </Dialog>
       )}
     </>
