@@ -1,0 +1,68 @@
+{
+  "local": {
+    "name": "本机模型",
+    "base": "",
+    "chat": "Qwen3.5 · 4B",
+    "listen": "Whisper · small.en",
+    "speak": "Kokoro · 1.0"
+  },
+  "openai": {
+    "name": "OpenAI",
+    "base": "https://api.openai.com/v1",
+    "chat": "gpt-5-mini",
+    "listen": "gpt-transcribe",
+    "speak": "gpt-realtime-2.1-mini",
+    "voice": "coral",
+    "voices": ["coral", "marin", "cedar", "alloy", "ash", "ballad", "echo", "sage", "shimmer", "verse"]
+  },
+  "deepseek": {
+    "name": "DeepSeek",
+    "base": "https://api.deepseek.com",
+    "chat": "deepseek-flash"
+  },
+  "qwen": {
+    "name": "阿里云百炼 · 千问",
+    "base": "https://dashscope.aliyuncs.com",
+    "chat": "qwen-plus",
+    "listen": "qwen3-asr-flash",
+    "speak": "qwen3-tts-flash",
+    "voice": "Cherry"
+  },
+  "anthropic": {
+    "name": "Anthropic · Claude",
+    "base": "https://api.anthropic.com/v1",
+    "chat": "claude-haiku-4-5"
+  },
+  "gemini": {
+    "name": "Google · Gemini",
+    "base": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "chat": "gemini-helium"
+  },
+  "groq": {
+    "name": "Groq",
+    "base": "https://api.groq.com/openai/v1",
+    "chat": "openai/gpt-oss-20b",
+    "listen": "whisper-large-v3-turbo"
+  },
+  "elevenlabs": {
+    "name": "ElevenLabs",
+    "base": "https://api.elevenlabs.io/v1",
+    "listen": "scribe_v2",
+    "speak": "eleven_multilingual_v2",
+    "voice": "JBFqnCBsd6RMkjVDRZzb"
+  },
+  "deepgram": {
+    "name": "Deepgram",
+    "base": "https://api.deepgram.com/v1",
+    "listen": "nova-3",
+    "speak": "aura-2-thalia-en"
+  },
+  "custom": {
+    "name": "自定义 · OpenAI 兼容",
+    "base": "",
+    "chat": "",
+    "listen": "whisper-1",
+    "speak": "tts-1",
+    "voice": "alloy"
+  }
+}

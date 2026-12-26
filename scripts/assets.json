@@ -1,0 +1,46 @@
+{
+  "coach/chat_template.jinja": [
+    7756,
+    "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+  ],
+  "coach/config.json": [
+    3366,
+    "f3efc81b2ea8d96a45301037d3ccccbcccdef44a961845c87f286aaddbc6eaaa"
+  ],
+  "coach/model.safetensors": [
+    3034300695,
+    "5fb9acd0246866381cf8c5c354c6db1019f6498eec4ccb4f5edcc71ffeacb2db"
+  ],
+  "coach/model.safetensors.index.json": [
+    101944,
+    "52e534c41f7b97708329c85f762e5882bf48bd5955a422c6ae74eba321e6048a"
+  ],
+  "coach/tokenizer.json": [
+    19989343,
+    "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"
+  ],
+  "coach/tokenizer_config.json": [
+    1139,
+    "e98f1901ac6f0adff67b1d540bfa0c36ac1a0cf59eb72ed78146ef89aafa1182"
+  ],
+  "coach/vocab.json": [
+    6722759,
+    "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+  ],
+  "voice/kokoro-v1.0.onnx": [
+    325532387,
+    "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5"
+  ],
+  "voice/voices-v1.0.bin": [
+    28214398,
+    "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+  ],
+  "whisper/config.json": [
+    266,
+    "40028e43687458e79ba89cc16bf14184c5414a5cbc00fd511f8f78d138647afd"
+  ],
+  "whisper/weights.npz": [
+    481306200,
+    "1bb29b030aca711a035f7a084a0eefac6251ecc2bdd356fa748858fbad082f5a"
+  ]
+}

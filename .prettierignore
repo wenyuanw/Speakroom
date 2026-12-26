@@ -1,0 +1,8 @@
+.venv/
+.run/
+dist/
+test-results/
+models/
+Speakroom.app/
+tests/native-smoke.js
+pnpm-lock.yaml

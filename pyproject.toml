@@ -1,0 +1,30 @@
+[project]
+name = "speakroom"
+version = "0.1.0"
+description = "Local, voice-first English practice on Apple silicon"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "mlx-lm>=0.26,<1",
+    "mlx-whisper>=0.4,<1",
+    "kokoro-onnx>=0.4,<1",
+    "numpy>=2,<3",
+    "httpx>=0.28,<1",
+    "websockets>=15,<18",
+    "keyring>=25,<28",
+    "av>=15,<19",
+]
+
+[dependency-groups]
+dev = [
+ "pytest>=8,<10",
+ "ruff>=0.12,<1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

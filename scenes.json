@@ -1,0 +1,182 @@
+[
+  {
+    "id": "cafe",
+    "title": "咖啡店点单",
+    "role": "咖啡师",
+    "setting": "You are the barista. The guest is a customer at a coffee shop.",
+    "goals": [
+      {
+        "title": "点一杯喜欢的饮品",
+        "guide": "Ask which drink they would like. Offer a choice if they are unsure."
+      },
+      {
+        "title": "说明杯型或冷热偏好",
+        "guide": "Ask what size (small, medium or large) they would like. A size question is all you need."
+      },
+      {
+        "title": "选择堂食或外带",
+        "guide": "Ask if their order is for here or to go."
+      }
+    ],
+    "opening": {
+      "en": "Hi there! What can I get for you today?",
+      "zh": "嗨，今天想喝点什么？",
+      "hint": "Could I get a latte, please?",
+      "hintZh": "请给我一杯拿铁，好吗？"
+    },
+    "alternate": {
+      "hint": "Could I have a small iced tea to go?",
+      "hintZh": "我想要一小杯冰茶，打包带走。"
+    }
+  },
+  {
+    "id": "weekend",
+    "title": "聊聊周末",
+    "role": "朋友",
+    "setting": "You are a friend chatting about weekend plans.",
+    "goals": [
+      {
+        "title": "说说周末想做什么",
+        "guide": "Ask about a weekend activity."
+      },
+      {
+        "title": "分享喜欢它的原因",
+        "guide": "Find out why they enjoy this activity."
+      },
+      {
+        "title": "约朋友一起出发",
+        "guide": "Suggest doing it together and ask about a time to meet."
+      }
+    ],
+    "opening": {
+      "en": "Hey! What are you up to this weekend?",
+      "zh": "嘿，这个周末你有什么打算？",
+      "hint": "I'm thinking of going for a bike ride.",
+      "hintZh": "我在想要不要去骑车。"
+    },
+    "alternate": {
+      "hint": "I might stay home and catch up on sleep.",
+      "hintZh": "我可能会待在家里补觉。"
+    }
+  },
+  {
+    "id": "hotel",
+    "title": "酒店入住",
+    "role": "酒店前台",
+    "setting": "You work at the reception of a seaside hotel. The guest is checking in. Only use imaginary details. No ID numbers or real payment information.",
+    "goals": [
+      {
+        "title": "说明有预订，办理入住",
+        "guide": "Ask if they have a reservation."
+      },
+      {
+        "title": "表达房间偏好",
+        "guide": "Ask what kind of room they would prefer."
+      },
+      {
+        "title": "询问早餐或酒店设施",
+        "guide": "Offer to answer a question about breakfast or hotel facilities."
+      }
+    ],
+    "opening": {
+      "en": "Welcome to the hotel! Do you have a reservation?",
+      "zh": "欢迎光临！您有预订吗？",
+      "hint": "Yes, I have a reservation under Lee.",
+      "hintZh": "有的，我用 Lee 这个名字订了房。"
+    },
+    "alternate": {
+      "hint": "Hi, I'd like to check in, please.",
+      "hintZh": "您好，我想办理入住。"
+    }
+  },
+  {
+    "id": "airport",
+    "title": "机场值机",
+    "role": "值机员",
+    "setting": "You are an airport check-in agent. The guest is a passenger. No real personal information.",
+    "goals": [
+      {
+        "title": "告诉对方目的地",
+        "guide": "Ask where they are flying."
+      },
+      {
+        "title": "说明是否托运行李",
+        "guide": "Ask whether they have any bags to check."
+      },
+      {
+        "title": "提出座位偏好",
+        "guide": "Ask whether they prefer a window or aisle seat."
+      }
+    ],
+    "opening": {
+      "en": "Good morning! Where are you flying today?",
+      "zh": "早上好！您今天要飞往哪里？",
+      "hint": "I'm flying to London this afternoon.",
+      "hintZh": "我今天下午飞往伦敦。"
+    },
+    "alternate": {
+      "hint": "I'm on the morning flight to Tokyo.",
+      "hintZh": "我坐早上的航班去东京。"
+    }
+  },
+  {
+    "id": "interview",
+    "title": "英语面试",
+    "role": "面试官",
+    "setting": "You are a friendly interviewer. The guest is applying for a job.",
+    "goals": [
+      {
+        "title": "介绍自己的背景",
+        "guide": "Ask about their background."
+      },
+      {
+        "title": "描述一次项目经历",
+        "guide": "Ask about a specific example of their work or study."
+      },
+      {
+        "title": "解释申请的原因",
+        "guide": "Find out why they want this role."
+      }
+    ],
+    "opening": {
+      "en": "Nice to meet you! Could you tell me about yourself?",
+      "zh": "很高兴见到你！能简单介绍一下自己吗？",
+      "hint": "Sure. I've worked in design for three years.",
+      "hintZh": "当然。我从事设计工作三年了。"
+    },
+    "alternate": {
+      "hint": "I just graduated, and I'm looking for my first job.",
+      "hintZh": "我刚毕业，正在找第一份工作。"
+    }
+  },
+  {
+    "id": "open",
+    "title": "自由对话",
+    "role": "聊天搭档",
+    "setting": "You are a friendly conversational partner. Follow the topic the guest chooses, and share opinions.",
+    "goals": [
+      {
+        "title": "开启一个感兴趣的话题",
+        "guide": "Ask about something interesting in their day."
+      },
+      {
+        "title": "表达感受和想法",
+        "guide": "Explore their opinion or feelings about what they just said."
+      },
+      {
+        "title": "主动向对方提问",
+        "guide": "Share an opinion and invite them to ask you a question."
+      }
+    ],
+    "opening": {
+      "en": "What's something you'd love to talk about today?",
+      "zh": "今天你特别想聊些什么？",
+      "hint": "I'd love to talk about my last trip.",
+      "hintZh": "我想聊聊上一次旅行。"
+    },
+    "alternate": {
+      "hint": "Can we talk about what makes a good movie?",
+      "hintZh": "我们能聊聊什么样的电影才算好电影吗？"
+    }
+  }
+]
