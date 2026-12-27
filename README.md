@@ -1,12 +1,61 @@
-# Speakroom
+<p align="center">
+  <img src="public/art/milo.png" width="108" alt="戴着耳机的英语陪练 Milo">
+</p>
 
-和 Milo 听一句、说一句。可以用中文或英文描述想演练的场景，开始后用英语接话。想单独练某个音，可以输入参考句再开口跟读。
+<h1 align="center">Speakroom</h1>
 
-![Speakroom 口语练习室](docs/practice.png)
+<p align="center"><strong>在 Mac 上和 Milo 练英语口语</strong><br>
+中文提示 · 英文对话 · 本机发音反馈</p>
 
-## 在这台 Mac 上开始
+<p align="center">
+  <a href="README.en.md">English</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="docs/services.md">配置 AI 服务</a> ·
+  <a href="docs/pronunciation.md">评分方法</a> ·
+  <a href="docs/development.md">开发与排错</a>
+</p>
 
-双击项目目录里的 **Speakroom.app**。也可以双击 **启动口语练习.command**，在浏览器打开 [本机练习室](http://127.0.0.1:8756)。两种入口都只在本机启动服务。
+从点一杯咖啡开始，或用一句话描述下一次英语面试。Milo 会扮演对方，听你开口、追问细节，再给出更自然的说法。遇到发音难点，可以点进一个单词，听示范、看口型提示，再录一次对比。
+
+![Speakroom 练习室，咖啡店点单](docs/practice.png)
+
+## 快速开始
+
+适用于 **Apple 芯片 Mac**，界面和讲解使用中文。首次安装需要联网访问软件包仓库、GitHub 和 Hugging Face。模型约 4.04 GiB，另需依赖和构建空间。装好后默认在本机运行，无需 API Key。
+
+### 1. 准备环境
+
+- 安装 Xcode 命令行工具。若还没有，运行 `xcode-select --install` 并等安装完成。桌面入口的最低部署目标为 macOS 14。
+- 安装 [uv](https://docs.astral.sh/uv/)、[Node.js](https://nodejs.org/) 和 [pnpm](https://pnpm.io/)。项目使用 Python 3.12，开发环境为 Node.js 26、pnpm 12。
+- 已安装 Homebrew 的用户可按需运行以下命令。已有工具可以跳过对应步骤。
+
+```sh
+brew install uv node pnpm
+uv python install 3.12
+```
+
+### 2. 克隆并启动
+
+```sh
+git clone https://github.com/wenyuanw/Speakroom.git
+cd Speakroom
+./启动口语练习.command
+```
+
+脚本会根据锁文件安装依赖，构建前端，下载并校验模型，随后打开 [本机练习室](http://127.0.0.1:8756)。练习期间保留终端窗口。按 `Control + C` 停止服务并释放模型内存。下次可以在访达中双击启动脚本。
+
+### 3. 可选的 Mac 桌面入口
+
+如希望使用独立窗口，在项目根目录运行以下命令。
+
+```sh
+./macos/Build.command
+open ./Speakroom.app
+```
+
+`Speakroom.app` 由 Swift 和 WKWebView 构建，使用本机临时签名。它会记录项目路径，移动项目后需要重建。退出应用时，它会停止自己启动的服务。如果复用了终端中已有的服务，请在原终端停止。
+
+## 第一次练习
 
 1. 点「听一遍」听开场。点击橙色麦克风或按空格，第一次需要允许使用麦克风。
 2. 说一句英语，例如 “Could I get a latte, please?” 默认停顿 1.8 秒后自动发送。也可以再点麦克风或按空格结束，按 Esc 取消。单句最多 45 秒。
@@ -20,7 +69,7 @@
 
 ## 用一句话练发音
 
-![单词纠音和易混音对比](docs/pronunciation.png)
+[查看逐词发音反馈](docs/pronunciation.png)
 
 1. 打开顶部的「发音训练」，可以[选择易混音](docs/pronunciation-studio.png)、用本轮提示，或输入英文单词和短句。比如选 three / free，先听区别，再读 “I would like three tickets, please.”
 2. 读完看整句参考分。点一个词，再点音标，可以看中文口型提示、听例词和回听自己说的那段。橙色下划线标出值得重点练的音。没听清的部分会留空。
@@ -31,7 +80,7 @@
 
 ## 让 AI 出题
 
-![AI 定制场景预览](docs/scene.png)
+> 试着输入「我在机场转机，上一班飞机晚点了。我要向地勤确认能否改签，并询问行李去向。」[查看场景预览](docs/scene.png)
 
 - 「切换场景」有咖啡店点单、聊聊周末、酒店入住、机场值机、英语面试、自由对话。窄窗口可以点 Milo 旁边的场景名称。
 - 在「AI 定制」选初级、中级或进阶。直接点「随机生成场景」，或输入想演练的具体情境，按 ⌘ Enter 也可生成。例如「我想在国外的商店退一双不合脚的鞋」或「我需要向客户解释延期，请对方接受分两次交付」。
@@ -40,7 +89,7 @@
 
 ## 本地模型与 API
 
-默认都在 Apple 芯片 Mac 上运行，模型准备好后可以断网练习，无需账户或密钥。
+首次启动会安装全部本地模型。之后可以离线练习，也可以为每个步骤单独选择云服务。
 
 | 功能 | 默认模型 | 可选接口 |
 | --- | --- | --- |
@@ -55,48 +104,19 @@
 
 - 默认监听 `127.0.0.1:8756`。Mac 应用和不同浏览器分别保存自己的偏好、场景和文字记录，服务商配置在同一台 Mac 的本机服务内共用。
 - 当前对话和最近 50 次已结束的文字记录保存在当前客户端的本地存储。可在「练习记录」中逐条删除。Mac 应用和浏览器之间不自动同步进度。
-- 对话录音仅在当前窗口内存保留最近 24 条供回听。结束、切换场景或刷新会清除。每轮文字记录可附带一个发音参考分和一个待练单词。独立发音训练不写入练习记录。
+- 当前窗口在内存中保留最近 24 条对话录音供回听。结束、切换场景或刷新会清除。每轮文字记录可附带一个发音参考分和一个待练单词。独立发音训练不写入练习记录。
 - 使用第三方识别时，对话和需要转写的跟读会把音频发给所选供应商。独立发音训练、单词重练和原录音重新评分无需转写。点击示范、对比或例词时，朗读服务会收到对应文字。
 - API Key 可只在本机服务进程内暂存，也可保存到 Mac 钥匙串。模型名、服务地址和音色等非密钥设置在 `~/Library/Application Support/Speakroom/services.json`。密钥不写入项目、浏览器存储和配置文件。
-- 生成、识别、播放和测试外部接口均可能计费。模型和配音只用于练习。请用虚构的订单号、证件号和个人信息。
+- 调用和测试第三方接口可能产生费用。模型和配音只用于练习。请用虚构的订单号、证件号和个人信息。
 
-## 构建和运行
+## 项目文档
 
-项目面向 Apple 芯片 Mac，开发使用 Python 3.12、uv、Node.js 26、pnpm 12 和 Xcode 命令行工具。桌面入口基于 Swift 和 WKWebView，浏览器入口使用相同的 React、TypeScript、FastAPI 服务。
+| 想了解的内容 | 入口 |
+| --- | --- |
+| 切换模型、配置密钥、了解哪些数据会发给第三方 | [API 设置与数据流](docs/services.md) · [服务预设](providers.json) |
+| 理解发音分数，复现公开语料的评估 | [发音评分与局限](docs/pronunciation.md) |
+| 本地开发、自动化测试、下载排错、清除记录和卸载 | [开发与维护指南](docs/development.md) |
+| 修改内置场景或查看素材来源 | [场景配置](scenes.json) · [插画说明](docs/artwork.md) |
+| 核对模型版本、体积和 SHA-256 | [下载脚本](scripts/models.py) · [模型清单](scripts/assets.json) |
 
-在另一台开发机上，安装这些工具后进入项目目录。首次启动脚本会按锁文件准备依赖，构建前端并下载约 4.0 GiB 的模型，含约 419 MiB 的发音模型。模型文件和依赖未放入 Git。各权重的固定来源与校验值分别在 [模型安装脚本](scripts/models.py) 和 [文件清单](scripts/assets.json)。模型和依赖使用各自的许可。
-
-```sh
-./启动口语练习.command
-```
-
-浏览器启动方式会保留一个终端窗口，按 Control + C 可停止本机服务。要生成或重建桌面入口，运行以下命令。
-
-```sh
-./macos/Build.command
-open ./Speakroom.app
-```
-
-桌面入口采用本机临时签名，依赖构建时的项目目录，适合本机使用。移动项目后请在新位置重建。它会在退出时停止自己启动的服务，复用浏览器已经启动的服务时会保留原进程。
-
-### 开发与检查
-
-```sh
-uv sync --frozen
-pnpm install --frozen-lockfile
-uv run --frozen python scripts/models.py --check
-pnpm build
-pnpm test
-pnpm test:e2e
-uv run --frozen python -m scripts.evaluate_goals
-./macos/Build.command
-./Speakroom.app/Contents/MacOS/Speakroom --self-test
-```
-
-- `pnpm start` 使用已构建的前端和本机模型。开发时可另外运行 `pnpm dev`，Vite 会代理本机 API。
-- 浏览器测试使用本机 Chrome、合成语音和 18756 测试端口。Mac 自检使用独立的 WebKit 临时存储与 18757 测试端口。两种测试均不请求真实麦克风。
-- [目标判断样例](scripts/evaluate_goals.py)会加载本机对话模型，检查 8 个场景中的 33 条英文回答。每句都对照三个目标，报告完全匹配数并打印差异。这组用例用于开发时比较修改前后的表现。
-- 外部接口测试采用模拟 HTTP、事件流和 WebSocket，钥匙串测试使用内存替身，不验证真实账号、计费、网络可达性或 Mac 权限弹窗。
-- 本机服务状态见 [健康检查](http://127.0.0.1:8756/api/health)。若没有声音，先点「听一遍」并检查系统输出。若无法录音，请在系统设置的「隐私与安全性 → 麦克风」允许对应应用，浏览器还需允许该网站录音。若模型载入失败，重新运行启动脚本会检查并修复缺失文件。桌面入口启动日志保存在 `.run/mac.log`。
-
-[插画与生成提示词](docs/artwork.md) · [场景配置](scenes.json) · [服务预设](providers.json)
+仓库包含源码、示例截图、插画和测试样例。依赖、模型权重和构建产物由本机生成或下载，各第三方组件和模型适用其各自的许可条款。
